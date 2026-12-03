@@ -72,7 +72,7 @@ class PetWidget : AppWidgetProvider() {
             v.setTextViewText(R.id.pet_needs, line)
             v.setProgressBar(R.id.bar_food, 100, s.food.toInt(), false)
             v.setProgressBar(R.id.bar_water, 100, s.water.toInt(), false)
-            v.setProgressBar(R.id.bar_fun, 100, s.fun.toInt(), false)
+            v.setProgressBar(R.id.bar_fun, 100, s.joy.toInt(), false)
             v.setProgressBar(R.id.bar_clean, 100, s.clean.toInt(), false)
             return v
         }

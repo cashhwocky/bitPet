@@ -380,7 +380,7 @@ class MainActivity : Activity() {
         val sceneColor = if (s.lightsOff) 0xFF1B1733.toInt() else cCard
         scene?.background = rounded(sceneColor, 28)
         fun set(k: String, v: Float) { bars[k]?.let { (b, t) -> b.progress = v.toInt(); t.text = "${v.toInt()}" } }
-        set("food", s.food); set("water", s.water); set("fun", s.fun)
+        set("food", s.food); set("water", s.water); set("fun", s.joy)
         set("energy", s.energy); set("clean", s.clean); set("health", s.health)
         drawPet()
     }

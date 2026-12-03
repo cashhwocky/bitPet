@@ -53,7 +53,7 @@ class PetState {
     // 0..100
     var food = 80f
     var water = 80f
-    var fun = 80f
+    var joy = 80f
     var energy = 80f
     var clean = 90f
     var health = 100f
@@ -89,7 +89,7 @@ object PetStore {
             name = p.getString("name", "Mochi") ?: "Mochi"
             born = p.getLong("born", 0L)
             lastSim = p.getLong("lastSim", 0L)
-            food = p.getFloat("food", 80f); water = p.getFloat("water", 80f); fun = p.getFloat("fun", 80f)
+            food = p.getFloat("food", 80f); water = p.getFloat("water", 80f); joy = p.getFloat("fun", 80f)
             energy = p.getFloat("energy", 80f); clean = p.getFloat("clean", 90f); health = p.getFloat("health", 100f)
             affection = p.getInt("affection", 0)
             stomach = p.getFloat("stomach", 0f); digested = p.getFloat("digested", 0f); poops = p.getInt("poops", 0); treats = p.getFloat("treats", 0f)
@@ -107,7 +107,7 @@ object PetStore {
             putBoolean("adopted", s.adopted); putBoolean("hard", s.hard); putBoolean("ranAway", s.ranAway)
             putString("species", s.species.name); putString("coat", s.coat.name); putString("name", s.name)
             putLong("born", s.born); putLong("lastSim", s.lastSim)
-            putFloat("food", s.food); putFloat("water", s.water); putFloat("fun", s.fun)
+            putFloat("food", s.food); putFloat("water", s.water); putFloat("fun", s.joy)
             putFloat("energy", s.energy); putFloat("clean", s.clean); putFloat("health", s.health)
             putInt("affection", s.affection)
             putFloat("stomach", s.stomach); putFloat("digested", s.digested); putInt("poops", s.poops); putFloat("treats", s.treats)
@@ -177,7 +177,7 @@ object Sim {
         if (s.asleep) {
             s.food -= 5f * tr.hunger * dt
             s.water -= 7f * tr.thirst * dt
-            s.fun -= 2f * tr.boredom * dt
+            s.joy -= 2f * tr.boredom * dt
             s.energy += (if (s.lightsOff) 16f else 7f) * realDt
             // wakes up on its own
             val h = hourOf(t)
@@ -186,11 +186,11 @@ object Sim {
         } else {
             s.food -= 12f * tr.hunger * dt
             s.water -= 16f * tr.thirst * dt
-            s.fun -= 9f * tr.boredom * dt
+            s.joy -= 9f * tr.boredom * dt
             s.energy -= 6f * tr.tire * dt
             if (night) {
                 s.energy -= 6f * dt                     // up past bedtime
-                if (!s.lightsOff) s.fun -= 3f * dt     // cranky
+                if (!s.lightsOff) s.joy -= 3f * dt     // cranky
             }
             if (s.energy <= 3f) { s.asleep = true; event(s, t, "${s.name} collapsed from exhaustion.") }
         }
@@ -221,11 +221,11 @@ object Sim {
                 s.sick = true; event(s, t, "${s.name} got sick. They need medicine.")
             }
         } else {
-            s.fun -= 3f * dt
+            s.joy -= 3f * dt
             s.energy -= 2f * dt
         }
 
-        s.food = clamp(s.food); s.water = clamp(s.water); s.fun = clamp(s.fun)
+        s.food = clamp(s.food); s.water = clamp(s.water); s.joy = clamp(s.joy)
         s.energy = clamp(s.energy); s.clean = clamp(s.clean)
 
         // health
@@ -235,7 +235,7 @@ object Sim {
         if (s.sick) dmg += 3f
         if (s.clean <= 0f) dmg += 2f
         if (s.energy <= 0f) dmg += 2f
-        if (s.fun <= 0f) dmg += 1.5f
+        if (s.joy <= 0f) dmg += 1.5f
         if (!s.hard) dmg *= 0.5f
         if (dmg > 0f) s.health -= dmg / tr.toughness * dt
         else if (!s.sick && s.food > 40f && s.water > 40f && s.clean > 40f) s.health += 2f * dt
@@ -260,7 +260,7 @@ object Sim {
         val now = System.currentTimeMillis()
         if (s.food >= 92f) {
             if (!s.hard) return "${s.name} is full. They'll eat later."
-            s.stomach += 35f; s.clean -= 10f; s.fun -= 5f
+            s.stomach += 35f; s.clean -= 10f; s.joy -= 5f
             if (Random.nextFloat() < 0.4f) { s.sick = true; return "Too much! ${s.name} threw up and feels sick." }
             return "${s.name} is stuffed and threw up a little. Don't overfeed."
         }
@@ -271,7 +271,7 @@ object Sim {
     fun treat(s: PetState): String {
         if (s.asleep) return "${s.name} is asleep."
         if (s.sick) return "${s.name} doesn't want treats while sick."
-        s.treats += 1f; s.food = min(100f, s.food + 6f); s.fun = min(100f, s.fun + 15f); s.stomach += 10f
+        s.treats += 1f; s.food = min(100f, s.food + 6f); s.joy = min(100f, s.joy + 15f); s.stomach += 10f
         s.affection += 1
         return if (s.treats > 3f && s.hard) "${s.name} loved it, but too many treats will make them sick." else "${s.name} loved the treat!"
     }
@@ -288,7 +288,7 @@ object Sim {
         if (s.sick) return "${s.name} is too sick to play."
         if (s.energy < 15f) return "${s.name} is too tired to play. Put them to bed."
         if (s.food < 10f || s.water < 10f) return "${s.name} is too hungry to play."
-        s.fun = min(100f, s.fun + 25f); s.energy -= 15f; s.food -= 5f; s.water -= 8f; s.clean -= 6f
+        s.joy = min(100f, s.joy + 25f); s.energy -= 15f; s.food -= 5f; s.water -= 8f; s.clean -= 6f
         s.affection += 1
         clampAll(s)
         return "You played with ${s.name}!"
@@ -296,11 +296,11 @@ object Sim {
 
     fun cuddle(s: PetState): String {
         val now = System.currentTimeMillis()
-        if (s.asleep) { s.asleep = false; s.fun = max(0f, s.fun - 10f); return "You woke ${s.name} up. They're grumpy." }
+        if (s.asleep) { s.asleep = false; s.joy = max(0f, s.joy - 10f); return "You woke ${s.name} up. They're grumpy." }
         val sinceMin = (now - s.lastCuddle) / 60_000f
         s.lastCuddle = now
         if (sinceMin < 1f) return "${s.name} wants some space."
-        s.fun = min(100f, s.fun + 6f); s.affection += 1
+        s.joy = min(100f, s.joy + 6f); s.affection += 1
         return if (s.affection % 25 == 0) "${s.name} really loves you. (${s.affection}♥)" else "${s.name} purrs happily."
     }
 
@@ -314,8 +314,8 @@ object Sim {
         if (s.asleep) return "${s.name} is asleep."
         val hates = s.species.traits().hatesBath
         s.clean = 100f
-        if (hates) { s.fun = max(0f, s.fun - 20f); return "${s.name} is clean but furious about the bath." }
-        s.fun = max(0f, s.fun - 5f)
+        if (hates) { s.joy = max(0f, s.joy - 20f); return "${s.name} is clean but furious about the bath." }
+        s.joy = max(0f, s.joy - 5f)
         return "${s.name} is squeaky clean."
     }
 
@@ -327,7 +327,7 @@ object Sim {
             return "Lights off. ${s.name} is going to sleep."
         }
         s.lightsOff = false
-        if (s.asleep && s.energy < 70f) { s.asleep = false; s.fun = max(0f, s.fun - 10f); return "Lights on. ${s.name} woke up cranky." }
+        if (s.asleep && s.energy < 70f) { s.asleep = false; s.joy = max(0f, s.joy - 10f); return "Lights on. ${s.name} woke up cranky." }
         s.asleep = false
         return "Lights on. Good morning, ${s.name}!"
     }
@@ -338,12 +338,12 @@ object Sim {
         return if (!s.hard || Random.nextFloat() < 0.75f) {
             s.sick = false; s.health = min(100f, s.health + 10f); "${s.name} feels better!"
         } else {
-            s.fun = max(0f, s.fun - 5f); "${s.name} spat the medicine out. Try again."
+            s.joy = max(0f, s.joy - 5f); "${s.name} spat the medicine out. Try again."
         }
     }
 
     private fun clampAll(s: PetState) {
-        s.food = clamp(s.food); s.water = clamp(s.water); s.fun = clamp(s.fun)
+        s.food = clamp(s.food); s.water = clamp(s.water); s.joy = clamp(s.joy)
         s.energy = clamp(s.energy); s.clean = clamp(s.clean); s.health = clamp(s.health)
     }
 
@@ -354,9 +354,9 @@ object Sim {
         s.asleep -> Mood.SLEEPING
         s.sick -> Mood.SICK
         now - s.lastEatAt < 60_000L -> Mood.EATING
-        s.food < 25f || s.water < 25f || s.fun < 25f || s.clean < 20f || s.health < 40f -> Mood.SAD
+        s.food < 25f || s.water < 25f || s.joy < 25f || s.clean < 20f || s.health < 40f -> Mood.SAD
         isNight(now) && !s.lightsOff -> Mood.GRUMPY
-        now - s.lastCuddle < 90_000L || (s.fun > 80f && s.affection > 10) -> Mood.LOVED
+        now - s.lastCuddle < 90_000L || (s.joy > 80f && s.affection > 10) -> Mood.LOVED
         else -> Mood.HAPPY
     }
 
@@ -372,7 +372,7 @@ object Sim {
         if (!s.asleep) {
             if (s.energy < 20f) out += "Put to bed" to true
             else if (isNight(now) && !s.lightsOff) out += "Turn off the lights" to false
-            if (s.fun < 25f) out += "Play" to true else if (s.fun < 45f) out += "Play" to false
+            if (s.joy < 25f) out += "Play" to true else if (s.joy < 45f) out += "Play" to false
         }
         return out.sortedByDescending { it.second }
     }
@@ -389,11 +389,11 @@ object Sim {
             s.poops >= 3 -> "$n's space is gross"
             s.clean < 25f -> "$n is stinky"
             s.energy < 20f -> "$n is exhausted"
-            s.fun < 25f -> "$n is lonely and bored"
+            s.joy < 25f -> "$n is lonely and bored"
             isNight(now) && !s.lightsOff -> "$n can't sleep, the lights are on"
             s.food < 45f -> "$n is getting hungry"
             s.water < 45f -> "$n is getting thirsty"
-            s.fun > 85f && s.affection > 10 -> "$n loves you ♥"
+            s.joy > 85f && s.affection > 10 -> "$n loves you ♥"
             else -> "$n is happy"
         }
     }
