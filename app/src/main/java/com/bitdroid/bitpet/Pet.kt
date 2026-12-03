@@ -42,6 +42,7 @@ fun Species.traits(): Traits = when (this) {
 
 class PetState {
     var adopted = false
+    var hard = false      // realistic mode; easy by default
     var ranAway = false
     var species = Species.CAT
     var coat = Coat.ORANGE
@@ -81,6 +82,7 @@ object PetStore {
         val p = ctx.getSharedPreferences(P, Context.MODE_PRIVATE)
         return PetState().apply {
             adopted = p.getBoolean("adopted", false)
+            hard = p.getBoolean("hard", false)
             ranAway = p.getBoolean("ranAway", false)
             species = runCatching { Species.valueOf(p.getString("species", "CAT")!!) }.getOrDefault(Species.CAT)
             coat = runCatching { Coat.valueOf(p.getString("coat", "ORANGE")!!) }.getOrDefault(Coat.ORANGE)
@@ -102,7 +104,7 @@ object PetStore {
 
     fun save(ctx: Context, s: PetState) {
         ctx.getSharedPreferences(P, Context.MODE_PRIVATE).edit().apply {
-            putBoolean("adopted", s.adopted); putBoolean("ranAway", s.ranAway)
+            putBoolean("adopted", s.adopted); putBoolean("hard", s.hard); putBoolean("ranAway", s.ranAway)
             putString("species", s.species.name); putString("coat", s.coat.name); putString("name", s.name)
             putLong("born", s.born); putLong("lastSim", s.lastSim)
             putFloat("food", s.food); putFloat("water", s.water); putFloat("fun", s.fun)
@@ -126,7 +128,9 @@ object PetStore {
 
     fun adopt(ctx: Context, species: Species, coat: Coat, name: String) {
         val now = System.currentTimeMillis()
+        val keepHard = load(ctx).hard
         val s = PetState().apply {
+            hard = keepHard
             adopted = true; this.species = species; this.coat = coat
             this.name = name.trim().ifEmpty { "Mochi" }.take(16)
             born = now; lastSim = now
@@ -163,8 +167,10 @@ object Sim {
     private fun clamp(v: Float) = min(100f, max(0f, v))
 
     /** dt in hours. Rates are "points per hour". */
-    private fun step(s: PetState, t: Long, dt: Float) {
+    private fun step(s: PetState, t: Long, realDt: Float) {
         val tr = s.species.traits()
+        // easy mode: everything drains ~2.5x slower
+        val dt = if (s.hard) realDt else realDt * 0.4f
         val night = isNight(t)
         val r = Random(t xor s.born)
 
@@ -172,7 +178,7 @@ object Sim {
             s.food -= 5f * tr.hunger * dt
             s.water -= 7f * tr.thirst * dt
             s.fun -= 2f * tr.boredom * dt
-            s.energy += (if (s.lightsOff) 16f else 7f) * dt
+            s.energy += (if (s.lightsOff) 16f else 7f) * realDt
             // wakes up on its own
             val h = hourOf(t)
             if (s.energy >= 100f && (!night || h in 7..9)) { s.asleep = false; event(s, t, "${s.name} woke up.") }
@@ -209,7 +215,8 @@ object Sim {
             if (s.poops >= 3) risk += 0.06f
             if (s.food <= 0f || s.water <= 0f) risk += 0.05f
             if (s.energy < 10f) risk += 0.03f
-            if (s.treats > 3f) risk += 0.08f
+            if (s.treats > 3f && s.hard) risk += 0.08f
+            if (!s.hard) risk *= 0.3f
             if (risk > 0f && r.nextFloat() < risk * dt / tr.toughness) {
                 s.sick = true; event(s, t, "${s.name} got sick. They need medicine.")
             }
@@ -229,12 +236,15 @@ object Sim {
         if (s.clean <= 0f) dmg += 2f
         if (s.energy <= 0f) dmg += 2f
         if (s.fun <= 0f) dmg += 1.5f
+        if (!s.hard) dmg *= 0.5f
         if (dmg > 0f) s.health -= dmg / tr.toughness * dt
         else if (!s.sick && s.food > 40f && s.water > 40f && s.clean > 40f) s.health += 2f * dt
         s.health = clamp(s.health)
 
+        // easy mode: they never leave, just get really sad
+        if (!s.hard && s.health < 10f) s.health = 10f
         // neglected long enough: they leave
-        if (s.health <= 0f) {
+        if (s.hard && s.health <= 0f) {
             s.ranAway = true
             s.asleep = false
             event(s, t, "${s.name} ran away. They weren't taken care of.")
@@ -249,6 +259,7 @@ object Sim {
         if (s.asleep) return "${s.name} is asleep. Let them rest."
         val now = System.currentTimeMillis()
         if (s.food >= 92f) {
+            if (!s.hard) return "${s.name} is full. They'll eat later."
             s.stomach += 35f; s.clean -= 10f; s.fun -= 5f
             if (Random.nextFloat() < 0.4f) { s.sick = true; return "Too much! ${s.name} threw up and feels sick." }
             return "${s.name} is stuffed and threw up a little. Don't overfeed."
@@ -262,7 +273,7 @@ object Sim {
         if (s.sick) return "${s.name} doesn't want treats while sick."
         s.treats += 1f; s.food = min(100f, s.food + 6f); s.fun = min(100f, s.fun + 15f); s.stomach += 10f
         s.affection += 1
-        return if (s.treats > 3f) "${s.name} loved it, but too many treats will make them sick." else "${s.name} loved the treat!"
+        return if (s.treats > 3f && s.hard) "${s.name} loved it, but too many treats will make them sick." else "${s.name} loved the treat!"
     }
 
     fun water(s: PetState): String {
@@ -322,8 +333,9 @@ object Sim {
     }
 
     fun medicine(s: PetState): String {
+        if (!s.sick && !s.hard) return "${s.name} isn't sick."
         if (!s.sick) { s.health = max(0f, s.health - 10f); return "${s.name} wasn't sick. Medicine made them feel worse." }
-        return if (Random.nextFloat() < 0.75f) {
+        return if (!s.hard || Random.nextFloat() < 0.75f) {
             s.sick = false; s.health = min(100f, s.health + 10f); "${s.name} feels better!"
         } else {
             s.fun = max(0f, s.fun - 5f); "${s.name} spat the medicine out. Try again."

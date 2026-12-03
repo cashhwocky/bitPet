@@ -140,7 +140,8 @@ class MainActivity : Activity() {
 
     private fun buildAdopt() {
         root.addView(title("Adopt a pet"))
-        root.addView(sub("Real pets are a commitment. They get hungry, thirsty, bored, dirty and sick in real time, even when the app is closed. Neglect them and they'll run away."))
+        root.addView(sub("Your pet lives in real time. They get hungry, thirsty, bored and dirty even when the app is closed."))
+        root.addView(hardToggle(), lpTop(10))
 
         val grid = GridLayout(this).apply { columnCount = 3; useDefaultMargins = false }
         val cards = mutableListOf<Pair<Species, View>>()
@@ -326,6 +327,7 @@ class MainActivity : Activity() {
         }, lpTop(8))
 
         val prefs = getSharedPreferences("settings", Context.MODE_PRIVATE)
+        if (s.adopted && !s.ranAway) root.addView(hardToggle(), lpTop(8))
         root.addView(toggle("Notify me when my pet needs something", prefs.getBoolean("notify", true)) {
             prefs.edit().putBoolean("notify", it).apply(); if (it) askNotifications()
         }, lpTop(8))
@@ -490,6 +492,39 @@ class MainActivity : Activity() {
         text = label; isChecked = on; textSize = 14f; setTextColor(cText)
         setPadding(dp(4), dp(8), dp(4), dp(8))
         setOnCheckedChangeListener { _, c -> changed(c) }
+    }
+
+    private fun hardToggle(): View {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; background = rounded(cCard, 20); setPadding(dp(14), dp(6), dp(14), dp(12))
+        }
+        val info = sub("")
+        fun setInfo(on: Boolean) {
+            info.text = if (on) "Hard: needs drain fast, overfeeding and treats make them sick, medicine can fail, and if you neglect them they run away for good."
+            else "Easy: needs drain slowly, sickness is rare, and your pet never runs away."
+        }
+        box.addView(toggle("Hard realistic care", s.hard) { on ->
+            if (on && s.adopted && !s.ranAway) {
+                AlertDialog.Builder(this)
+                    .setTitle("Turn on hard mode?")
+                    .setMessage("${s.name} will need real care. If you neglect them, they'll run away for good.")
+                    .setPositiveButton("Turn on") { _, _ -> setHard(true); setInfo(true) }
+                    .setNegativeButton("Cancel") { _, _ -> build() }
+                    .setOnCancelListener { build() }
+                    .show()
+            } else { setHard(on); setInfo(on) }
+        })
+        setInfo(s.hard)
+        box.addView(info)
+        return box
+    }
+
+    private fun setHard(on: Boolean) {
+        // catch up under the old rules first so the switch isn't retroactive
+        Sim.catchUp(s, System.currentTimeMillis())
+        s.hard = on
+        PetStore.save(this, s)
+        PetWidget.refreshAll(this, s)
     }
 
     private fun toast(t: String) = Toast.makeText(this, t, Toast.LENGTH_SHORT).show()

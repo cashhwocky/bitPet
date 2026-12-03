@@ -2,7 +2,7 @@
 
 A virtual pet for **bitDroid** that you actually have to take care of.
 
-Your pet lives in real time: it gets hungry, thirsty, bored, tired and dirty even when the app is closed. It poops, it gets sick, it needs sleep at night, and if you neglect it long enough it **runs away**.
+Your pet lives in real time. **Easy mode** (default) is relaxed: slow needs, rare sickness, and your pet never leaves. Turn on **Hard realistic care** and it gets hungry, thirsty, bored, tired and dirty even when the app is closed. It poops, it gets sick, it needs sleep at night, and if you neglect it long enough it **runs away**.
 
 The home-screen widget shows how your pet is feeling and what it needs right now.
 
