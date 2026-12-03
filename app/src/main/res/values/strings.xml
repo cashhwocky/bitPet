@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">bitPet</string>
+    <string name="widget_desc">Your pet. Shows how they feel and what they need.</string>
+</resources>
